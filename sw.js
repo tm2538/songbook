@@ -1,7 +1,7 @@
 // sw.js — keeps a copy of the app on the phone so it works offline.
 // When you change any file, change the version number below so phones get the update.
 // ("reload" makes sure it downloads fresh files, not old ones the browser kept.)
-const CACHE = "songbook-v1.0.2";
+const CACHE = "songbook-v1.2";
 const FILES = [
   "./",
   "index.html",
@@ -10,6 +10,8 @@ const FILES = [
   "js/db.js",
   "js/chords.js",
   "js/recorder.js",
+  "js/metronome.js",
+  "js/sync.js",
   "js/app.js",
   "icons/icon-180.png",
   "icons/icon-192.png",
