@@ -1,0 +1,331 @@
+/* =========================================================
+   Песни для души — all colours, fonts and sizes are here.
+   Change a value below and the whole app follows.
+   ========================================================= */
+:root {
+  /* Colours */
+  --bg: #120F17;            /* page background */
+  --card: #1F1A27;          /* cards, inputs, search box */
+  --line: #26202E;          /* thin dividing lines */
+  --border: #3A3245;        /* outlines of buttons and inputs */
+  --text: #F4EFF8;          /* main text */
+  --text-2: #B9AFC6;        /* secondary text */
+  --gold: #F2B84B;          /* chords, active chips, main buttons */
+  --on-gold: #120F17;       /* text on gold buttons */
+  --red: #FF5A5A;           /* record */
+  --red-text: #FF8A8A;      /* delete links */
+  --red-bg: #2A1C24;        /* recording panel */
+  --red-border: #4A2A30;    /* "Delete song" outline */
+  --tag-bg: #2A2333;        /* tag pills, play buttons */
+  --tag-text: #D9CFE6;
+  --tabbar-bg: #17131D;
+  --handle: #6E6480;        /* drag handle ≡ */
+  --spotify: #1ED760;
+  --youtube: #FF4E45;
+
+  /* Fonts */
+  --font: Arial, Helvetica, sans-serif;
+  --font-editor: Menlo, "Courier New", monospace;  /* lyrics box when editing: even-width letters keep chords lined up over words */
+
+  /* Sizes */
+  --touch: 44px;            /* smallest tap target */
+  --pad: 24px;              /* page side padding */
+  --radius: 14px;
+  --title-size: 28px;
+  --chord-size: 0.78em;     /* chords, compared with the lyrics */
+
+  /* iPhone notch and home bar */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- Basics ---------- */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+a { color: inherit; text-decoration: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2 { font-weight: 700; margin: 0; }
+[hidden] { display: none !important; }
+.icon { display: inline-flex; }
+
+.page { padding: 0 var(--pad); max-width: 720px; margin: 0 auto; }
+.with-tabs { padding-bottom: calc(180px + var(--safe-bottom)); }
+.hint { color: var(--text-2); font-size: 13px; margin: 0; }
+.empty { color: var(--text-2); padding: 24px 0; text-align: center; }
+.label {
+  display: block; margin: 0 0 8px;
+  font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2);
+}
+.label.gold { color: var(--gold); }
+
+/* ---------- Buttons ---------- */
+.btn-gold, .btn-outline, .btn-danger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 18px; border-radius: 24px;
+  font-size: 15px; font-weight: 700;
+}
+.btn-gold { background: var(--gold); color: var(--on-gold); border: none; }
+.btn-outline { background: none; border: 1px solid var(--border); font-weight: 400; }
+.btn-danger { background: none; border: 1px solid var(--red-border); color: var(--red-text); font-weight: 400; }
+.small { min-height: var(--touch); padding: 0 16px; font-size: 14px; }
+.wide { width: 100%; }
+.grow { flex: 1; }
+.button-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.text-danger { min-height: var(--touch); border: none; background: none; color: var(--red-text); font-size: 14px; }
+
+.round {
+  width: var(--touch); height: var(--touch); border-radius: 50%;
+  border: 1px solid var(--border); background: var(--bg); font-size: 20px;
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: var(--touch); padding: 0 16px; border-radius: 22px;
+  border: 1px solid var(--border); background: none; font-size: 14px;
+}
+
+/* ---------- Songs index ---------- */
+.index-head { padding-top: calc(var(--safe-top) + 32px); padding-bottom: 12px; display: flex; flex-direction: column; gap: 14px; }
+.app-title { font-size: var(--title-size); line-height: 1.1; letter-spacing: -0.01em; }
+.app-subtitle { margin: -10px 0 0; font-size: 15px; color: var(--gold); }
+
+.search {
+  display: flex; align-items: center; gap: 10px;
+  height: 48px; padding: 0 16px; border-radius: var(--radius);
+  background: var(--card); color: var(--text-2);
+}
+.search input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 16px; }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; margin-right: calc(var(--pad) * -1); padding-right: var(--pad); scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; margin-right: 0; padding-right: 0; }
+.chip {
+  flex: none; height: var(--touch); padding: 0 16px; border-radius: 22px;
+  border: 1px solid var(--border); background: none; font-size: 14px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.chip.on { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
+.chip-add { width: var(--touch); padding: 0; border-style: dashed; color: var(--text-2); font-size: 20px; }
+.chip-add-text { border-style: dashed; color: var(--text-2); }
+
+.count { margin: 4px 0; font-size: 12px; color: var(--text-2); }
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 62px; padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.row-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.row-title { font-size: 16px; }
+.row-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.row-key { flex: none; font-size: 14px; font-weight: 700; color: var(--gold); }
+.tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9px; background: var(--tag-bg); color: var(--tag-text); }
+
+.backup { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+
+.fab {
+  position: fixed; right: var(--pad); bottom: calc(96px + var(--safe-bottom));
+  width: 56px; height: 56px; border-radius: 28px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--gold); color: var(--on-gold); border: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); z-index: 5;
+}
+
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; padding: 4px var(--pad) calc(8px + var(--safe-bottom));
+  background: var(--tabbar-bg); border-top: 1px solid var(--line);
+}
+.tab {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  height: 56px; font-size: 11px; font-weight: 700; color: var(--text-2);
+}
+.tab.active { color: var(--gold); }
+
+/* ---------- Song page ---------- */
+.song-head, .set-head { padding-top: calc(var(--safe-top) + 12px); display: flex; flex-direction: column; gap: 14px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.back { display: flex; align-items: center; gap: 6px; min-height: var(--touch); font-size: 15px; color: var(--text-2); min-width: 0; }
+.edit-link { display: flex; align-items: center; min-height: var(--touch); padding: 0 4px; font-size: 15px; color: var(--gold); }
+.song-title, .page-title { font-size: 30px; line-height: 1.1; letter-spacing: -0.01em; }
+.song-artist { margin: -8px 0 0; font-size: 14px; color: var(--text-2); }
+
+.link-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.link-chip {
+  display: flex; align-items: center; gap: 8px;
+  height: var(--touch); padding: 0 16px; border-radius: 22px; background: var(--card); font-size: 14px;
+}
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot-spotify { background: var(--spotify); }
+.dot-youtube { background: var(--youtube); }
+
+.controls {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.key-control { display: flex; align-items: center; gap: 10px; }
+.key-box { text-align: center; min-width: 56px; }
+.key-box .label { margin: 0; font-size: 11px; }
+.key-value { font-size: 20px; font-weight: 700; color: var(--gold); }
+.size-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+
+.song-body { padding-top: 12px; padding-bottom: calc(120px + var(--safe-bottom)); }
+.song-body.performing { padding-bottom: calc(190px + var(--safe-bottom)); }
+
+/* Lyrics with chords above the words */
+.sheet { line-height: 1.35; }
+.sheet .line { display: flex; flex-wrap: wrap; align-items: flex-end; margin-bottom: 8px; }
+.sheet .seg { display: inline-flex; flex-direction: column; }
+.sheet .chord {
+  font-size: var(--chord-size); font-weight: 700; color: var(--gold);
+  padding-right: 0.4em; line-height: 1.3;
+}
+.sheet .lyric { white-space: pre-wrap; }
+.sheet .section {
+  margin: 18px 0 8px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-2);
+}
+.sheet .section:first-child { margin-top: 0; }
+.sheet .blank { height: 0.4em; }
+
+.break-line {
+  display: flex; align-items: center; gap: 12px; flex: 1;
+  margin: 14px 0; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+.break-line span { flex: 1; height: 1px; background: var(--border); }
+
+/* Voice notes */
+.voice { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; }
+.voice-head { display: flex; align-items: center; justify-content: space-between; }
+.voice-head .label { margin: 0; }
+.clip { border-bottom: 1px solid var(--line); }
+.clip-row { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.play {
+  flex: none; width: var(--touch); height: var(--touch); border-radius: 50%;
+  border: none; background: var(--tag-bg); color: var(--gold);
+  display: flex; align-items: center; justify-content: center;
+}
+.clip-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.clip-name { font-weight: 700; overflow-wrap: anywhere; }
+.more { flex: none; width: var(--touch); height: var(--touch); border: none; background: none; color: var(--text-2); font-size: 20px; }
+.clip-menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0 0 12px; }
+.clip-menu button { min-height: var(--touch); padding: 0 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--card); }
+.clip-menu .danger { color: var(--red-text); }
+
+.record-btn {
+  margin-top: 14px; width: 100%; height: 52px; border-radius: 26px;
+  border: 1px dashed var(--gold); background: none; color: var(--gold);
+  font-size: 15px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--red); }
+.rec-dot.small { width: 10px; height: 10px; }
+.rec-panel { margin-top: 14px; padding: 16px; border-radius: 16px; background: var(--red-bg); display: flex; flex-direction: column; gap: 12px; }
+.rec-top { display: flex; align-items: center; justify-content: space-between; }
+.rec-label { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--red-text); }
+.rec-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.rec-fill { width: 0; height: 6px; background: var(--red); }
+.btn-record { height: 48px; border-radius: 24px; border: none; background: var(--red); color: var(--on-gold); font-size: 15px; font-weight: 700; }
+
+/* Auto-scroll button */
+.fab-row {
+  position: fixed; right: var(--pad); bottom: calc(32px + var(--safe-bottom)); z-index: 5;
+  display: flex; align-items: center; gap: 8px;
+}
+.fab-row.above-perform { bottom: calc(100px + var(--safe-bottom)); }
+.fab-row .fab { position: static; }
+.fab-wide { width: auto; padding: 0 22px; gap: 8px; font-size: 15px; font-weight: 700; }
+.speed { display: flex; gap: 8px; }
+.small-round { background: var(--card); }
+
+/* Perform mode: previous / next */
+.perform-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px var(--pad) calc(12px + var(--safe-bottom));
+  background: var(--tabbar-bg); border-top: 1px solid var(--line);
+}
+.perform-btn {
+  display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 12px;
+  border: none; background: none; color: var(--gold); font-size: 16px; font-weight: 700;
+}
+.perform-btn:disabled { color: var(--border); }
+
+/* ---------- Add / Edit forms ---------- */
+.edit-head {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(var(--safe-top) + 8px) 20px 10px;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.edit-head h1 { font-size: 17px; }
+.cancel { display: flex; align-items: center; min-height: var(--touch); font-size: 16px; color: var(--text-2); }
+.edit-body { padding-top: 18px; padding-bottom: calc(40px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 20px; }
+.group { display: flex; flex-direction: column; gap: 10px; }
+.group .label { margin: 0; }
+.field {
+  width: 100%; min-height: 48px; padding: 0 14px;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--card);
+  color: var(--text); font-size: 16px; /* 16px stops iPhone from zooming in */
+}
+.field:focus { outline: 2px solid var(--gold); outline-offset: -1px; }
+input[type="date"].field { padding-top: 12px; padding-bottom: 12px; -webkit-appearance: none; appearance: none; }
+.lyrics { min-height: 320px; padding: 12px 14px; font-family: var(--font-editor); line-height: 1.5; resize: vertical; }
+.two-col { display: flex; gap: 12px; }
+.two-col > :first-child { flex: 1; min-width: 0; }
+.key-col { width: 92px; }
+.edit-clip { border-bottom: 1px solid var(--line); min-height: 56px; }
+.clip-name-btn { flex: 1; min-height: var(--touch); text-align: left; border: none; background: none; font-size: 15px; }
+
+/* ---------- Set lists ---------- */
+.sets-head { padding-top: calc(var(--safe-top) + 32px); padding-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+.cards { display: flex; flex-direction: column; gap: 14px; }
+.cards .label { margin: 10px 0 0; }
+.card { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 18px; background: var(--card); }
+.card.past { background: none; border: 1px solid var(--line); }
+.card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.card-title { font-size: 18px; font-weight: 700; }
+.card-preview { display: flex; flex-direction: column; font-size: 14px; color: var(--tag-text); line-height: 1.5; }
+
+/* One set */
+.set-page { padding-top: 14px; }
+.set-list { margin-top: 4px; }
+.item {
+  display: flex; align-items: center; gap: 10px; min-height: 60px;
+  border-bottom: 1px solid var(--line); background: var(--bg);
+}
+.item.dragging { background: var(--card); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.num { flex: none; width: 24px; font-size: 14px; font-weight: 700; color: var(--gold); text-align: right; }
+.item-main { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: var(--touch); justify-content: center; }
+.remove { flex: none; width: var(--touch); height: var(--touch); border: none; background: none; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
+.handle {
+  flex: none; width: var(--touch); height: var(--touch); display: flex; align-items: center; justify-content: center;
+  font-size: 22px; color: var(--handle); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.break-item .break-line { margin: 0; }
+
+/* "+ Songs" picker */
+.sheet-overlay { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; }
+.sheet-panel {
+  width: 100%; max-height: 88vh; display: flex; flex-direction: column; gap: 12px;
+  padding: 16px var(--pad) calc(16px + var(--safe-bottom));
+  background: var(--bg); border-radius: 20px 20px 0 0; border-top: 1px solid var(--border);
+}
+.sheet-top { display: flex; align-items: center; justify-content: space-between; }
+.sheet-top h2 { font-size: 20px; }
+.picker-list { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.picker-row {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 60px; padding: 8px 0; border: none; border-bottom: 1px solid var(--line); background: none; text-align: left;
+}
+.check {
+  flex: none; width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); color: var(--text-2); font-size: 18px;
+}
+.picker-row.in-set .check { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
