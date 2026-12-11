@@ -1,13 +1,11 @@
-JS
-now
 // app.js — the screens. Each screen is drawn by one function below.
 // Pages: #/ (songs), #/song/ID, #/song/ID/edit, #/new, #/sets, #/set/ID,
 //        #/set/ID/edit, #/newset, #/perform/SETID/NUMBER
- 
+
 const app = document.getElementById("app");
- 
+
 // ---------- Small helpers ----------
- 
+
 // el("button", {class: "btn", onclick: fn}, "Text", childElement, ...)
 function el(tag, props, ...children) {
   const node = document.createElement(tag);
@@ -25,7 +23,7 @@ function el(tag, props, ...children) {
   }
   return node;
 }
- 
+
 const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -44,75 +42,75 @@ function icon(name, size = 20) {
   span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
   return span;
 }
- 
+
 // Lowercase, no accents, ё→е, so "cancion" finds "Canción".
 function fold(text) {
   return (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ё/g, "е");
 }
- 
+
 function byTitle(a, b) {
   return a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
 }
- 
+
 function formatDate(iso) {
   if (!iso) return "No date";
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
- 
+
 function formatShortDate(iso) {
   const d = new Date(iso);
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
- 
+
 function formatTime(sec) {
   sec = Math.round(sec);
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 }
- 
+
 function todayIso() {
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
- 
+
 function tagPills(tags) {
   return (tags || []).map((t) => el("span", { class: "tag", text: t }));
 }
- 
+
 function onLongPress(node, fn) {
   let t = null;
   const cancel = () => clearTimeout(t);
   node.addEventListener("pointerdown", () => { t = setTimeout(() => { t = null; fn(); }, 600); });
   ["pointerup", "pointerleave", "pointercancel", "pointermove"].forEach((e) => node.addEventListener(e, cancel));
 }
- 
+
 function tabBar(active) {
   return el("nav", { class: "tabbar" },
     el("a", { href: "#/", class: "tab" + (active === "songs" ? " active" : "") }, icon("songs", 22), "Songs"),
     el("a", { href: "#/sets", class: "tab" + (active === "sets" ? " active" : "") }, icon("sets", 22), "Set lists")
   );
 }
- 
+
 // ---------- App state that lives only while the app is open ----------
- 
+
 const state = {
   search: "",
   tagFilter: "All",
   transpose: {}, // song id → steps
   textSize: Number(localStorage.getItem("textSize")) || 18
 };
- 
+
 // Things to stop when leaving a page (audio, auto-scroll, recording, screen lock).
 let cleanups = [];
 function onLeave(fn) { cleanups.push(fn); }
- 
+
 let player = null; // the one Audio element playing a clip
 function stopAudio() {
   if (player) { player.pause(); URL.revokeObjectURL(player.src); player = null; }
 }
- 
+
 // ---------- Router ----------
- 
+
 async function route() {
   cleanups.forEach((fn) => fn());
   cleanups = [];
@@ -135,25 +133,25 @@ async function route() {
     app.replaceChildren(el("div", { class: "page" }, el("p", { text: "Something went wrong: " + err.message }), el("a", { href: "#/", class: "link", text: "Back to songs" })));
   }
 }
- 
+
 function render(...nodes) {
   app.replaceChildren(...nodes);
 }
- 
+
 // ---------- 1. Songs index ----------
- 
+
 async function showIndex() {
   const [songs, tags] = await Promise.all([DB.all("songs"), DB.getTags()]);
   songs.sort(byTitle);
   if (state.tagFilter !== "All" && !tags.includes(state.tagFilter)) state.tagFilter = "All";
- 
+
   const list = el("div", { class: "song-list" });
   const count = el("p", { class: "count" });
   const chips = el("div", { class: "chips" });
- 
+
   // Search text for each song, prepared once.
   const haystack = new Map(songs.map((s) => [s.id, fold(s.title + "\n" + s.artist + "\n" + Chords.plainText(s.body))]));
- 
+
   function drawChips() {
     chips.replaceChildren(
       ...["All", ...tags].map((t) => {
@@ -168,7 +166,7 @@ async function showIndex() {
       el("button", { class: "chip chip-add", "aria-label": "New tag", text: "+", onclick: addTag })
     );
   }
- 
+
   async function addTag() {
     const name = (prompt("New tag name") || "").trim();
     if (!name || tags.includes(name)) return;
@@ -176,7 +174,7 @@ async function showIndex() {
     await DB.saveTags(tags);
     drawChips();
   }
- 
+
   async function deleteTag(t) {
     if (!confirm(`Delete the tag "${t}"? It will be removed from every song.`)) return;
     tags.splice(tags.indexOf(t), 1);
@@ -191,7 +189,7 @@ async function showIndex() {
     drawChips();
     drawList();
   }
- 
+
   function drawList() {
     const q = fold(state.search.trim());
     const shown = songs.filter((s) =>
@@ -212,16 +210,16 @@ async function showIndex() {
       list.append(el("p", { class: "empty", text: "No songs match." }));
     }
   }
- 
+
   const search = el("input", {
     type: "search", placeholder: "Search title, artist or lyric", "aria-label": "Search songs",
     value: state.search,
     oninput: (e) => { state.search = e.target.value; drawList(); }
   });
- 
+
   drawChips();
   drawList();
- 
+
   render(
     el("header", { class: "page index-head" },
       el("h1", { class: "app-title", text: "Песни для души" }),
@@ -234,7 +232,7 @@ async function showIndex() {
     tabBar("songs")
   );
 }
- 
+
 // Backup and restore, shown at the bottom of the songs list.
 function backupBox() {
   const status = el("p", { class: "hint" });
@@ -247,7 +245,7 @@ function backupBox() {
   const saveBtn = el("button", { class: "btn-outline small", text: "Save backup" });
   const input = el("input", { type: "file", accept: ".json,application/json", hidden: true });
   const restoreBtn = el("button", { class: "btn-outline small", text: "Restore backup", onclick: () => input.click() });
- 
+
   let readyFile = null;
   saveBtn.addEventListener("click", async () => {
     if (readyFile) return shareFile(readyFile);
@@ -258,7 +256,7 @@ function backupBox() {
     saveBtn.textContent = "Tap again to save the file";
     status.textContent = "Backup ready. Choose “Save to Files”, then iCloud Drive.";
   });
- 
+
   async function shareFile(file) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: file.name }); } catch (e) { /* closed */ }
@@ -269,7 +267,7 @@ function backupBox() {
       a.remove();
     }
   }
- 
+
   input.addEventListener("change", async () => {
     const file = input.files[0];
     if (!file) return;
@@ -282,7 +280,7 @@ function backupBox() {
       alert("That file couldn't be restored. " + e.message);
     }
   });
- 
+
   return el("section", { class: "backup" },
     el("p", { class: "label", text: "Backup" }),
     el("div", { class: "button-row" }, saveBtn, restoreBtn, input),
@@ -290,9 +288,9 @@ function backupBox() {
     version
   );
 }
- 
+
 // ---------- 2. Song page ----------
- 
+
 async function showPerform(setId, n) {
   const set = await DB.get("sets", setId);
   if (!set) return notFound("This set list no longer exists.");
@@ -303,17 +301,17 @@ async function showPerform(setId, n) {
   const breakAfter = set.items[set.items.indexOf(ids[n - 1]) + 1] === "break";
   await showSong(ids[n - 1], { set, n, total: ids.length, breakAfter });
 }
- 
+
 async function showSong(id, perform) {
   const song = await DB.get("songs", id);
   if (!song) return notFound("This song isn't in your songbook.");
   song.clips = song.clips || [];
   const links = song.links || {};
- 
+
   const steps = () => state.transpose[song.id] || 0;
   const keyBox = el("div", { class: "key-value" });
   const sheet = el("div", { class: "sheet" });
- 
+
   function drawSheet() {
     const s = steps();
     const shownKey = Chords.transposeKey(song.key, s);
@@ -333,7 +331,7 @@ async function showSong(id, perform) {
     }));
     if (!song.body || !song.body.trim()) sheet.append(el("p", { class: "empty", text: "No lyrics yet. Tap Edit to add them." }));
   }
- 
+
   function shift(by) {
     // Keep it between -5 and +6 semitones.
     let s = (((steps() + by) % 12) + 12) % 12;
@@ -341,7 +339,7 @@ async function showSong(id, perform) {
     state.transpose[song.id] = s;
     drawSheet();
   }
- 
+
   // Text size
   const sizeRow = el("div", { class: "size-row", hidden: true },
     el("button", { class: "round", "aria-label": "Smaller text", text: "A−", onclick: () => setSize(-2) }),
@@ -353,7 +351,7 @@ async function showSong(id, perform) {
     localStorage.setItem("textSize", state.textSize);
     drawSheet();
   }
- 
+
   // Voice notes
   const voice = el("section", { class: "voice", id: "voice" });
   const micCount = el("span", { text: song.clips.length });
@@ -373,7 +371,7 @@ async function showSong(id, perform) {
       recorderPanel(song.clips.length, async (clip) => { song.clips.push(clip); await saveSong(); drawVoice(); })
     );
   }
- 
+
   // Auto-scroll
   let scrolling = false;
   let speed = Number(localStorage.getItem("scrollSpeed")) || 20; // pixels per second
@@ -410,22 +408,22 @@ async function showSong(id, perform) {
     if (scrolling) requestAnimationFrame(frame);
   }
   onLeave(() => { scrolling = false; });
- 
+
   keepScreenOn();
   drawSheet();
   drawVoice();
   drawScrollBtn();
- 
+
   // Top bar: in a set, "back" goes to the set.
   const backHref = perform ? "#/set/" + encodeURIComponent(perform.set.id) : "#/";
   const backText = perform ? perform.set.name || "Set" : "Index";
- 
+
   const linkChips = [
     links.spotify && el("a", { class: "link-chip", href: links.spotify, target: "_blank", rel: "noopener" }, el("span", { class: "dot dot-spotify" }), "Spotify"),
     links.youtube && el("a", { class: "link-chip", href: links.youtube, target: "_blank", rel: "noopener" }, el("span", { class: "dot dot-youtube" }), "YouTube"),
     links.chords && el("a", { class: "link-chip", href: links.chords, target: "_blank", rel: "noopener" }, "Chords site")
   ].filter(Boolean);
- 
+
   const nodes = [
     el("header", { class: "page song-head" },
       el("div", { class: "topbar" },
@@ -455,7 +453,7 @@ async function showSong(id, perform) {
       voice),
     el("div", { class: "fab-row" + (perform ? " above-perform" : "") }, speedBox, scrollBtn)
   ];
- 
+
   if (perform) {
     const go = (n) => { location.hash = "#/perform/" + encodeURIComponent(perform.set.id) + "/" + n; };
     const prev = () => { if (perform.n > 1) go(perform.n - 1); };
@@ -477,10 +475,10 @@ async function showSong(id, perform) {
     document.addEventListener("touchend", te, { passive: true });
     onLeave(() => { document.removeEventListener("touchstart", ts); document.removeEventListener("touchend", te); });
   }
- 
+
   render(...nodes);
 }
- 
+
 // Keeps the iPhone screen awake while a song is open (iOS 16.4 and newer).
 function keepScreenOn() {
   if (!("wakeLock" in navigator)) return;
@@ -491,7 +489,7 @@ function keepScreenOn() {
   document.addEventListener("visibilitychange", again);
   onLeave(() => { document.removeEventListener("visibilitychange", again); if (lock) lock.release(); });
 }
- 
+
 // One voice note row: play, name, length · date, ⋯ menu.
 function clipRow(clip, { onRename, onDelete }) {
   const playBtn = el("button", { class: "play", "aria-label": "Play " + clip.name });
@@ -506,7 +504,7 @@ function clipRow(clip, { onRename, onDelete }) {
     player.onended = () => setIcon(false);
     player.play().then(() => setIcon(true)).catch(() => alert("This clip can't be played."));
   });
- 
+
   const menu = el("div", { class: "clip-menu", hidden: true },
     el("button", { text: "Rename", onclick: () => {
       const name = (prompt("Clip name", clip.name) || "").trim();
@@ -518,7 +516,7 @@ function clipRow(clip, { onRename, onDelete }) {
       if (confirm(`Delete the clip "${clip.name}"?`)) onDelete();
     } })
   );
- 
+
   return el("div", { class: "clip" },
     el("div", { class: "clip-row" },
       playBtn,
@@ -530,7 +528,7 @@ function clipRow(clip, { onRename, onDelete }) {
     menu
   );
 }
- 
+
 // "Record new clip" button that turns into the recording panel.
 // onSaved receives the new clip object.
 function recorderPanel(existingCount, onSaved) {
@@ -567,9 +565,9 @@ function recorderPanel(existingCount, onSaved) {
   idle();
   return box;
 }
- 
+
 // ---------- 5. Add / Edit song ----------
- 
+
 async function showEdit(id) {
   const existing = id ? await DB.get("songs", id) : null;
   if (id && !existing) return notFound("This song isn't in your songbook.");
@@ -577,7 +575,7 @@ async function showEdit(id) {
   const draft = existing
     ? Object.assign({}, existing, { tags: (existing.tags || []).slice(), links: Object.assign({}, existing.links), clips: (existing.clips || []).slice() })
     : { id: DB.newId(), title: "", artist: "", key: "", tags: state.tagFilter !== "All" ? [state.tagFilter] : [], links: {}, body: "", clips: [] };
- 
+
   const field = (label, value, props = {}) => {
     const input = el("input", Object.assign({ class: "field", value: value || "", "aria-label": label }, props));
     return input;
@@ -590,7 +588,7 @@ async function showEdit(id) {
   const chordsLink = field("Chords site link", draft.links.chords, { type: "url", placeholder: "Chords site link" });
   const body = el("textarea", { class: "field lyrics", "aria-label": "Lyrics and chords", spellcheck: "false", autocapitalize: "sentences" });
   body.value = draft.body || "";
- 
+
   const tagBox = el("div", { class: "chips wrap" });
   function drawTags() {
     tagBox.replaceChildren(
@@ -613,7 +611,7 @@ async function showEdit(id) {
     );
   }
   drawTags();
- 
+
   const clipsBox = el("div");
   function drawClips() {
     clipsBox.replaceChildren(
@@ -630,9 +628,9 @@ async function showEdit(id) {
     );
   }
   drawClips();
- 
+
   const backHref = existing ? "#/song/" + encodeURIComponent(id) : "#/";
- 
+
   async function save() {
     draft.title = title.value.trim();
     if (!draft.title) { alert("Please give the song a title."); title.focus(); return; }
@@ -644,7 +642,7 @@ async function showEdit(id) {
     await DB.put("songs", draft);
     location.hash = "#/song/" + encodeURIComponent(draft.id);
   }
- 
+
   async function del() {
     if (!confirm(`Delete "${existing.title}" and its voice notes? This can't be undone.`)) return;
     await DB.remove("songs", existing.id);
@@ -657,9 +655,9 @@ async function showEdit(id) {
     }
     location.hash = "#/";
   }
- 
+
   const labelled = (text, ...children) => el("div", { class: "group" }, el("span", { class: "label", text }), ...children);
- 
+
   render(
     el("header", { class: "edit-head" },
       el("a", { href: backHref, class: "cancel", text: "Cancel" }),
@@ -680,16 +678,16 @@ async function showEdit(id) {
   );
   if (!existing) title.focus();
 }
- 
+
 // ---------- 3. Set lists ----------
- 
+
 async function showSets() {
   const [sets, songs] = await Promise.all([DB.all("sets"), DB.all("songs")]);
   const titles = new Map(songs.map((s) => [s.id, s.title]));
   const today = todayIso();
   const upcoming = sets.filter((s) => !s.date || s.date >= today).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
   const past = sets.filter((s) => s.date && s.date < today).sort((a, b) => b.date.localeCompare(a.date));
- 
+
   const card = (set, isPast) => {
     const ids = set.items.filter((i) => i !== "break" && titles.has(i));
     const breaks = set.items.filter((i) => i === "break").length;
@@ -706,7 +704,7 @@ async function showSets() {
       isPast ? el("span", { class: "hint", text: "Open to reuse as a new set" }) : null
     );
   };
- 
+
   render(
     el("header", { class: "page sets-head" },
       el("h1", { class: "page-title", text: "Set lists" }),
@@ -721,9 +719,9 @@ async function showSets() {
     tabBar("sets")
   );
 }
- 
+
 // ---------- 4. One set ----------
- 
+
 async function showSet(id) {
   const set = await DB.get("sets", id);
   if (!set) return notFound("This set list no longer exists.");
@@ -731,10 +729,10 @@ async function showSet(id) {
   const byId = new Map(songs.map((s) => [s.id, s]));
   set.items = set.items.filter((i) => i === "break" || byId.has(i));
   const isPast = set.date && set.date < todayIso();
- 
+
   const list = el("div", { class: "set-list" });
   const save = () => DB.put("sets", set);
- 
+
   function drawList() {
     let n = 0;
     list.replaceChildren(...set.items.map((item, index) => {
@@ -759,7 +757,7 @@ async function showSet(id) {
     }));
     if (!set.items.length) list.append(el("p", { class: "empty", text: "No songs yet. Tap “+ Songs” to add some." }));
   }
- 
+
   // Drag the ≡ handle up or down to move a row.
   function makeDraggable(row, handle) {
     handle.addEventListener("pointerdown", (e) => {
@@ -788,7 +786,7 @@ async function showSet(id) {
       document.addEventListener("pointercancel", up);
     });
   }
- 
+
   // "+ Songs" picker
   const picker = el("div", { class: "sheet-overlay", hidden: true });
   function openPicker() {
@@ -817,13 +815,13 @@ async function showSet(id) {
       results));
     picker.hidden = false;
   }
- 
+
   async function reuse() {
     const copy = { id: DB.newId(), name: set.name, date: "", venue: set.venue, items: set.items.slice() };
     await DB.put("sets", copy);
     location.hash = "#/set/" + encodeURIComponent(copy.id) + "/edit";
   }
- 
+
   const countText = el("span");
   function drawCount() {
     const n = set.items.filter((i) => i !== "break").length;
@@ -831,7 +829,7 @@ async function showSet(id) {
   }
   drawCount();
   drawList();
- 
+
   render(
     el("header", { class: "page set-head" },
       el("div", { class: "topbar" },
@@ -852,7 +850,7 @@ async function showSet(id) {
     picker
   );
 }
- 
+
 async function showSetForm(id) {
   const existing = id ? await DB.get("sets", id) : null;
   if (id && !existing) return notFound("This set list no longer exists.");
@@ -860,7 +858,7 @@ async function showSetForm(id) {
   const name = el("input", { class: "field", value: set.name, "aria-label": "Show name", placeholder: "Show name" });
   const date = el("input", { class: "field", type: "date", value: set.date || "", "aria-label": "Date" });
   const venue = el("input", { class: "field", value: set.venue || "", "aria-label": "Venue", placeholder: "Venue" });
- 
+
   async function save() {
     set.name = name.value.trim() || "Untitled set";
     set.date = date.value;
@@ -874,7 +872,7 @@ async function showSetForm(id) {
     location.hash = "#/sets";
   }
   const labelled = (text, input) => el("div", { class: "group" }, el("span", { class: "label", text }), input);
- 
+
   render(
     el("header", { class: "edit-head" },
       el("a", { href: existing ? "#/set/" + encodeURIComponent(set.id) : "#/sets", class: "cancel", text: "Cancel" }),
@@ -891,15 +889,15 @@ async function showSetForm(id) {
   );
   if (!existing) name.focus();
 }
- 
+
 function notFound(message) {
   render(el("div", { class: "page" },
     el("p", { text: message }),
     el("a", { href: "#/", class: "edit-link", text: "Back to songs" })));
 }
- 
+
 // ---------- Start ----------
- 
+
 // On the very first open, add one example song so the app isn't empty.
 async function firstRun() {
   if (localStorage.getItem("seeded")) return;
@@ -925,151 +923,14 @@ async function firstRun() {
       "The [Em]hour I [D]first be[G]lieved."
   });
 }
- 
+
 window.addEventListener("hashchange", route);
 firstRun().catch(() => {}).then(route);
- 
+
 // Ask the phone to keep this app's data even when storage runs low.
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
- 
+
 // Offline mode (only works from an https address such as GitHub Pages).
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
- 
-
-i recorderd a voice recording clip. when i'm playing back it only plays first few seconds and stops. what's wrong? i tried 3 recordings
-
-27m ago
-
-First I'll look at how the app records and saves clips on iPhone to find what cuts them off.
-
-Switch voice clips to iPhone-friendly WAV recording?
-
-A
-Yes, make the fix
-I finish the fix and send you 2 files with short steps to upload them to GitHub and refresh the app.
-
-I'm fairly sure the problem is the iPhone's recording format, not you or your phone. The app saves clips in the iPhone's built-in format, which gets written in small pieces, and when the iPhone plays one back it can stop after the first piece. I couldn't test on a real iPhone, so that last part is my best explanation from how the code works and what other developers report, not something I confirmed.
-
-The fix is to save clips as plain WAV files, which iPhones always play to the end. A draft is ready, and an 8-second test clip played back fully (in a desktop browser). The 3 clips you already made will still cut off, so delete them and record new ones after the update.
-
-25m ago
-
-no i recorderd on the mac. how come i don't see added songs on iphone?
-
-23m ago
-
-Recording on the Mac doesn't change the fix. If you used Safari on the Mac, it records in the same Apple format as the iPhone and has the same cut-off problem. The WAV fix works in any browser, so it covers the Mac too. Which browser did you use on the Mac? That would help me confirm the cause.
-
-About your songs not showing on the iPhone: the app stores everything only on the device you're using, so the Mac and the iPhone each have their own copy, and they don't sync. To move songs over, tap Save backup (under the song list) on the Mac. Then send that file to your iPhone, for example with AirDrop, and tap Restore backup there. Be careful: restoring replaces everything on the iPhone, so anything added only on the iPhone would be lost.
-
-23m ago
-
-i used safari
-
-22m ago
-
-Thanks, Safari fits the cause I described, and the WAV fix covers it. Once you OK the fix on the card above, I'll send you the 2 files and the steps to upload them.
-
-22m ago
-
-yes go ahead with the wav fix
-
-20m ago
-
-The fix is ready. These are the 2 files to upload: recorder.js and sw.js. Download both to your Mac first.
-
-Upload to GitHub (on the Mac)
-
-Open github.com and go to your songbook repo.
-Click the js folder, then Add file → Upload files. Drag in recorder.js and click Commit changes.
-Go back to the main page of the repo (click songbook at the top). Click Add file → Upload files, drag in sw.js, and click Commit changes.
-Wait about 2 minutes for the site to update.
-
-Refresh the app
-
-Mac: open the app in Safari and reload it 2 times.
-iPhone: swipe the app closed, then open it again. Do that 2 times.
-
-Then delete your 3 old clips and record a new one. Let me know if it plays all the way through.
-
-js
-
-recorder.js
-
-js
-
-sw.js
-
-19m ago
-
-i couldn't drag the files. i opened the original recorder.js and sw.js and pasted the new version. this should work right?
-
-same thing, it gets cut off
-
-4m ago
-
-Add a version label and fix the app picking up old files?
-
-A
-Yes, send the 3 files
-You paste 3 files on GitHub (app.js, recorder.js, sw.js), wait 10 minutes, then check that the songs list shows App version 1.0.2.
-
-Pasting the files was fine. My guess is the app is still running the old recorder. GitHub and Safari both keep old copies of files for about 10 minutes, and the app likely saved those old copies under the new version number. The new files make it always download fresh copies, and they add an App version line under Backup, so you can see which version is running.
-
-Can you also send me your site address (it ends in github.io/songbook)? Then I can check that GitHub is serving the new files.
-
-3m ago
-
-update your memory - do not appologize to me
-
-https://tm2538.github.io/songbook/#/song/mxicqha0ib5t5
-
-2m ago
-
-I checked your GitHub repo, and both pasted files are there and correct. So your upload worked. The app was most likely still running the old recorder it had saved earlier.
-
-When you're ready, tap Yes on the card above and I'll send the steps for the 3 files. After that, the App version line under Backup will show 1.0.2 when the new version is running.
-
-1m ago
-
-yes
-
-now
-
-Find why clips stop after a few seconds
-
-Prepare the WAV fix
-
-Give you the files and upload steps
-
-Find why the update didn't show up
-
-Version label + cache fix, files sent
-
-Check your site serves the new files
-
-Here are the files. Your recorder.js is already correct, so you only need to paste 2: app.js and sw.js.
-
-On github.com, open your songbook repo, then the js folder, then app.js.
-Click the pencil icon. Select everything (Cmd+A), paste the new app.js (Cmd+V), and click Commit changes.
-Do the same for sw.js, which is on the main page of the repo.
-Wait 10 full minutes. This step matters.
-Mac: reload the app in Safari 2 times. iPhone: swipe the app closed and open it again, 2 times.
-Scroll to the bottom of the songs list. Under Backup, it should say App version 1.0.2.
-Record a new clip and play it.
-
-Tell me which version it shows if the clip still cuts off.
-
-js
-
-app.js
-
-js
-
-sw.js
-
-now
-
-
