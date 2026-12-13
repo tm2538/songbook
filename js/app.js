@@ -41,6 +41,7 @@ const ICONS = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   note: '<path d="M9 18V5l8-2v4"/><circle cx="6" cy="18" r="3"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/>',
   file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/>'
 };
 function icon(name, size = 20) {
@@ -95,6 +96,16 @@ function timeAgo(ms) {
 }
 
 const todayIso = DB.todayIso;
+
+// The house button: straight back to the song list from any screen.
+function homeBtn() {
+  return el("a", { href: "#/", class: "home-btn", "aria-label": "Song list", title: "Song list" }, icon("home", 22));
+}
+
+// Capo 3 → "III"
+function roman(n) {
+  return ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][n] || String(n);
+}
 
 function tagPills(tags) {
   return (tags || []).map((t) => el("span", { class: "tag", text: t }));
@@ -160,7 +171,6 @@ const state = {
   search: "",
   tagFilter: "All",
   sort: localStorage.getItem("sort") || "az", // "az" or "date"
-  transpose: {}, // song id → steps
   noCapo: {},    // song id → true when "Show without capo" is on
   focusTitle: false,
   textSize: Number(localStorage.getItem("textSize")) || 18
@@ -217,7 +227,7 @@ async function showIndex() {
 
   const list = el("div", { class: "song-list" });
   const count = el("span", { class: "count" });
-  const chips = el("div", { class: "chips" });
+  const chips = el("div", { class: "chips wrap" });
 
   // Search text for each song, prepared once.
   const haystack = new Map(songs.map((s) => [s.id, fold([s.title, s.artist, s.sharedBy, s.notes, Chords.plainText(s.body)].join("\n"))]));
@@ -250,15 +260,17 @@ async function showIndex() {
   }
   function setSort(s) { state.sort = s; localStorage.setItem("sort", s); drawSort(); drawList(); }
 
-  function row(s) {
+  function row(s, n) {
     return el("a", { class: "row", href: "#/song/" + encodeURIComponent(s.id) },
+      el("span", { class: "row-left" },
+      el("span", { class: "row-num", text: n }),
       el("span", { class: "row-main" },
         el("span", { class: "row-title", text: s.title }),
         el("span", { class: "row-sub" },
           s.artist ? el("span", { text: s.artist }) : null,
           state.sort === "date" && s.sharedBy ? el("span", { text: "from " + s.sharedBy }) : null,
           tagPills(s.tags))
-      ),
+      )),
       el("span", { class: "row-key", text: s.key || "" })
     );
   }
@@ -277,15 +289,15 @@ async function showIndex() {
       shown.forEach((s) => {
         const m = (s.dateAdded || "").slice(0, 7);
         if (m !== month) { month = m; out.push(el("p", { class: "label month", text: s.dateAdded ? formatMonth(s.dateAdded) : "No date" })); }
-        out.push(row(s));
+        out.push(row(s, out.filter((x) => x.classList.contains("row")).length + 1));
       });
       list.replaceChildren(...out);
     } else {
       shown.sort(byTitle);
-      list.replaceChildren(...shown.map(row));
+      list.replaceChildren(...shown.map((s, i) => row(s, i + 1)));
     }
     if (!songs.length) {
-      list.append(el("p", { class: "empty", text: "No songs yet. Tap the gold + to add your first song, or the red button to record one." }));
+      list.append(el("p", { class: "empty", text: "No songs yet. Tap the green + to add your first song, or the red button to record one." }));
     } else if (!shown.length) {
       list.append(el("p", { class: "empty", text: "No songs match." }));
     }
@@ -316,7 +328,7 @@ async function showIndex() {
       el("a", { href: "#/settings", class: "settings-link" }, icon("gear", 18), "Settings, sync & backup")),
     el("div", { class: "fab-stack" },
       el("button", { class: "fab-rec", "aria-label": "Record a new song now", onclick: quickCapture }, el("span", { class: "rec-dot big" })),
-      el("a", { href: "#/new", class: "fab", "aria-label": "Add song" }, icon("plus", 24))),
+      el("a", { href: "#/new", class: "fab", "aria-label": "Add song" }, icon("plus", 22))),
     tabBar("songs")
   );
 }
@@ -449,7 +461,7 @@ async function showSettings() {
 
   render(
     el("header", { class: "page song-head" },
-      el("div", { class: "topbar" }, el("a", { href: "#/", class: "back" }, icon("back"), "Songs")),
+      el("div", { class: "topbar" }, el("div", { class: "top-left" }, el("a", { href: "#/", class: "back" }, icon("back"), "Songs"), homeBtn())),
       el("h1", { class: "page-title", text: "Settings" })),
     el("main", { class: "page settings" },
       el("section", { class: "group" }, el("span", { class: "label", text: "Look" }), themeBtns, pattern),
@@ -594,7 +606,7 @@ async function showTags() {
 
   render(
     el("header", { class: "page song-head" },
-      el("div", { class: "topbar" }, el("a", { href: "#/", class: "back" }, icon("back"), "Songs")),
+      el("div", { class: "topbar" }, el("div", { class: "top-left" }, el("a", { href: "#/", class: "back" }, icon("back"), "Songs"), homeBtn())),
       el("h1", { class: "page-title", text: "Tags" })),
     el("main", { class: "page settings" },
       list,
@@ -620,7 +632,7 @@ async function showSong(id, perform) {
   if (!song) return notFound("This song isn't in the songbook.");
   const capo = Number(song.capo) || 0;
 
-  const steps = () => state.transpose[song.id] || 0;
+  const steps = () => 0; // the key is changed in Edit now (it moves the chords there)
   const noCapo = () => capo && state.noCapo[song.id];
   const keyBox = el("div", { class: "key-value" });
   const capoBadge = el("span", { class: "capo-badge" });
@@ -630,14 +642,14 @@ async function showSong(id, perform) {
   function drawSheet() {
     const s = steps() + (noCapo() ? capo : 0); // "Show without capo" moves the chords to how they sound
     const shownKey = Chords.transposeKey(song.key, s);
-    keyBox.textContent = shownKey || (s ? (s > 0 ? "+" : "") + s : "—");
+    keyBox.textContent = shownKey || "—";
     if (capo) {
-      capoBadge.textContent = noCapo() ? "No capo" : "Capo " + capo;
+      capoBadge.textContent = noCapo() ? "No capo" : "Capo " + roman(capo);
       const shapes = Chords.transposeKey(song.key, steps());
       const sounds = Chords.transposeKey(song.key, steps() + capo);
       capoLine.textContent = noCapo()
         ? (sounds ? "Chords as they sound · key " + sounds : "Chords as they sound")
-        : (shapes ? shapes + " shapes · sounds " + sounds : "Chord shapes for capo " + capo);
+        : (shapes ? shapes + " shapes · sounds " + sounds : "Chord shapes for capo " + roman(capo));
     }
     const flats = shownKey ? Chords.useFlats(shownKey) : null;
     sheet.style.fontSize = state.textSize + "px";
@@ -653,14 +665,6 @@ async function showSong(id, perform) {
         }));
     }));
     if (!song.body || !song.body.trim()) sheet.append(el("p", { class: "empty", text: "No lyrics yet. Tap Edit to add them." }));
-  }
-
-  function shift(by) {
-    // Keep it between -5 and +6 semitones.
-    let s = (((steps() + by) % 12) + 12) % 12;
-    if (s > 6) s -= 12;
-    state.transpose[song.id] = s;
-    drawSheet();
   }
 
   // Text size
@@ -713,13 +717,15 @@ async function showSong(id, perform) {
   let lastTime = 0;
   let carry = 0;
   let pauseUntil = 0;
-  const scrollBtn = el("button", { class: "fab fab-wide", onclick: toggleScroll });
+  // No lyrics: nothing to scroll, so auto-scroll and repeat are greyed out.
+  const noLyrics = !song.body || !song.body.trim();
+  const scrollBtn = el("button", { class: "fab fab-wide", onclick: toggleScroll, disabled: noLyrics });
   const speedText = el("span", { class: "speed-text" });
   const speedBox = el("div", { class: "speed", hidden: true },
     el("button", { class: "round small-round", "aria-label": "Slower", text: "−", onclick: () => setSpeed(-5) }),
     speedText,
     el("button", { class: "round small-round", "aria-label": "Faster", text: "+", onclick: () => setSpeed(5) }));
-  const repeatBtn = el("button", { class: "round small-round repeat-btn", "aria-label": "Repeat", "aria-pressed": String(!!song.repeat), onclick: () => {
+  const repeatBtn = el("button", { class: "round small-round repeat-btn", "aria-label": "Repeat", "aria-pressed": String(!!song.repeat), disabled: noLyrics, onclick: () => {
     song.repeat = !song.repeat;
     drawScrollBtn();
     saveSoon();
@@ -794,7 +800,7 @@ async function showSong(id, perform) {
   const nodes = [
     el("header", { class: "page song-head" },
       el("div", { class: "topbar" },
-        el("a", { href: backHref, class: "back" }, icon("back"), backText),
+        el("div", { class: "top-left" }, el("a", { href: backHref, class: "back" }, icon("back"), backText), homeBtn()),
         perform ? el("span", { class: "hint", text: perform.n + " / " + perform.total }) : null,
         el("a", { href: "#/song/" + encodeURIComponent(song.id) + "/edit", class: "edit-link", text: "Edit" })
       ),
@@ -805,11 +811,7 @@ async function showSong(id, perform) {
       meta ? el("p", { class: "song-meta", text: meta }) : null,
       linkChips.length ? el("div", { class: "link-row" }, linkChips) : null,
       el("div", { class: "controls" },
-        el("div", { class: "key-control" },
-          el("button", { class: "round", "aria-label": "Transpose down", text: "−", onclick: () => shift(-1) }),
-          el("div", { class: "key-box" }, el("div", { class: "label", text: "Key" }), keyBox),
-          el("button", { class: "round", "aria-label": "Transpose up", text: "+", onclick: () => shift(1) })
-        ),
+        el("div", { class: "key-box" }, el("span", { class: "label", text: "Key" }), keyBox),
         el("div", { class: "button-row" },
           el("a", { href: "#voice", class: "pill", "aria-label": "Voice notes", onclick: (e) => { e.preventDefault(); voice.scrollIntoView({ behavior: "smooth" }); } }, icon("mic", 18), micCount),
           metroBtn,
@@ -822,8 +824,8 @@ async function showSong(id, perform) {
     el("main", { class: "page song-body" + (perform ? " performing" : "") },
       sheet,
       perform && perform.breakAfter ? el("div", { class: "break-line" }, el("span"), "Set break", el("span")) : null,
-      song.notes ? el("section", { class: "notes" }, el("p", { class: "label", text: "Notes" }), el("p", { class: "notes-text", text: song.notes })) : null,
-      voice),
+      voice,
+      song.notes ? el("section", { class: "notes" }, el("p", { class: "label", text: "Notes" }), el("p", { class: "notes-text", text: song.notes })) : null),
     topBtn,
     el("div", { class: "fab-col" + (perform ? " above-perform" : "") },
       speedBox,
@@ -966,6 +968,7 @@ function audioFileButton(onSaved) {
   });
   return el("div", {},
     el("button", { type: "button", class: "file-btn", onclick: () => input.click() }, icon("file", 18), "Add audio file (Voice Memos, mp3)"),
+    el("p", { class: "hint file-tip", text: "From Voice Memos: open the recording, tap ⋯ → Share → Save to Files. Then tap “Add audio file” and pick it." }),
     input);
 }
 
@@ -996,10 +999,11 @@ async function showEdit(id) {
   const field = (label, value, props = {}) => el("input", Object.assign({ class: "field", value: value || "", "aria-label": label }, props));
   const title = field("Title", draft.title, { autocomplete: "off", autocapitalize: "words" });
   const artist = field("Artist", draft.artist, { autocomplete: "off", autocapitalize: "words" });
-  const key = field("Key", draft.key, { autocomplete: "off", autocapitalize: "characters", placeholder: "G" });
+  const key = field("Key", draft.key, { autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: "G" });
   const sharedBy = field("Shared or gifted by", draft.sharedBy, { autocomplete: "off", autocapitalize: "words", placeholder: "Who shared it" });
   const dateAdded = field("Date added", draft.dateAdded, { type: "date" });
   const bpm = field("BPM", draft.bpm, { type: "number", inputmode: "numeric", min: "20", max: "300", placeholder: "—" });
+  const chordSet = field("Chords in this song", draft.chordSet, { class: "field chord-set", autocomplete: "off", autocorrect: "off", autocapitalize: "words", spellcheck: "false", placeholder: "Am C G F" });
   const body = el("textarea", { class: "field lyrics", "aria-label": "Lyrics and chords", spellcheck: "false", autocapitalize: "sentences" });
   body.value = draft.body || "";
   const notes = el("textarea", { class: "field notes-field", "aria-label": "Notes", placeholder: "Anything to remember about this song" });
@@ -1014,18 +1018,64 @@ async function showEdit(id) {
     }
   });
 
-  // Capo: one tap chips
-  const capoBox = el("div", { class: "chips wrap capo-chips" });
+  // Letters typed inside [ ] fix themselves: [am] → [Am], [bb] → [Bb].
+  body.addEventListener("input", (e) => {
+    if (e.inputType && !e.inputType.startsWith("insert")) return;
+    if (e.inputType === "insertFromPaste") return;
+    const at = body.selectionStart;
+    if (at !== body.selectionEnd) return;
+    const v = body.value;
+    const open = v.lastIndexOf("[", at - 1);
+    if (open === -1 || v.lastIndexOf("]", at - 1) > open || v.lastIndexOf("\n", at - 1) > open) return;
+    let close = v.indexOf("]", open);
+    const lineEnd = v.indexOf("\n", open);
+    if (close === -1 || (lineEnd !== -1 && lineEnd < close)) close = at;
+    const inside = v.slice(open + 1, close);
+    const fixed = Chords.chordCase(inside);
+    if (fixed === inside) return;
+    body.setRangeText(fixed, open + 1, close, "preserve");
+    body.setSelectionRange(at, at);
+  });
+
+  // Key: first letter capital, the rest small (Am, Bb, F#m).
+  key.addEventListener("input", () => {
+    const at = key.selectionStart;
+    const fixed = key.value.charAt(0).toUpperCase() + key.value.slice(1).toLowerCase();
+    if (fixed !== key.value) { key.value = fixed; key.setSelectionRange(at, at); }
+  });
+  chordSet.addEventListener("change", () => { chordSet.value = Chords.splitList(chordSet.value).join(" "); });
+
+  // Changing the key moves all the chords (G → A moves every chord up 2).
+  let lastKey = DB.fixKey(draft.key);
+  const keyNote = el("p", { class: "hint key-note", hidden: true });
+  function applyKey() {
+    const now = DB.fixKey(key.value);
+    if (now === lastKey) return;
+    const steps = Chords.keySteps(lastKey, now);
+    if (steps) {
+      const flats = Chords.useFlats(now) ? true : (/b/.test(now.slice(1, 2)) ? true : false);
+      body.value = Chords.transposeBody(body.value, steps, flats);
+      chordSet.value = Chords.splitList(chordSet.value).map((c) => Chords.isChord(c) ? Chords.transpose(c, steps, flats) : c).join(" ");
+      keyNote.textContent = "All chords moved " + (steps > 0 ? "up " : "down ") + Math.abs(steps) + " half step" + (Math.abs(steps) === 1 ? "" : "s") + " (" + lastKey + " → " + now + "). Tap Save to keep it.";
+      keyNote.hidden = false;
+    }
+    lastKey = now;
+  }
+  key.addEventListener("change", applyKey);
+
+  // Capo: "None" button, or I to XII from the list.
+  const capoNone = el("button", { type: "button", class: "chip", text: "None", "aria-label": "No capo", onclick: () => { draft.capo = 0; drawCapo(); } });
+  const capoSelect = el("select", { class: "capo-select", "aria-label": "Capo fret", onchange: () => { draft.capo = Number(capoSelect.value) || 0; drawCapo(); } },
+    el("option", { value: "0", text: "I – XII" }),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => el("option", { value: String(n), text: roman(n) })));
   function drawCapo() {
-    capoBox.replaceChildren(...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => el("button", {
-      type: "button",
-      class: "chip" + ((Number(draft.capo) || 0) === n ? " on" : ""),
-      text: n ? String(n) : "None",
-      "aria-label": n ? "Capo " + n : "No capo",
-      onclick: () => { draft.capo = n; drawCapo(); }
-    })));
+    const c = Number(draft.capo) || 0;
+    capoNone.classList.toggle("on", c === 0);
+    capoSelect.value = String(c);
+    capoSelect.classList.toggle("on", c > 0);
   }
   drawCapo();
+  const capoBox = el("div", { class: "capo-pick" }, capoNone, capoSelect);
 
   const tagBox = el("div", { class: "chips wrap" });
   function drawTags() {
@@ -1050,25 +1100,26 @@ async function showEdit(id) {
   }
   drawTags();
 
-  // Links: any web address; the site name shows on its own.
-  const linksBox = el("div", { class: "links-edit" });
-  if (!draft.links.length) draft.links.push({ url: "", label: "" });
+  // Links: one box and an "Add link" button. Added links show above it.
+  draft.links = draft.links.filter((l) => (l.url || "").trim());
+  const linkList = el("div", { class: "link-list" });
+  const linkInput = field("Link", "", { type: "url", placeholder: "Paste a link (YouTube, Spotify, chords…)", autocapitalize: "off", autocorrect: "off" });
+  function addLink() {
+    const url = fixUrl(linkInput.value);
+    if (!url) { linkInput.focus(); return; }
+    draft.links.push({ url, label: "" });
+    linkInput.value = "";
+    drawLinks();
+  }
+  linkInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addLink(); } });
   function drawLinks() {
-    linksBox.replaceChildren(
-      ...draft.links.map((l, i) => {
-        const url = field("Link", l.url, { type: "url", placeholder: "Paste a link (YouTube, Spotify, chords…)", autocapitalize: "off", oninput: (e) => { l.url = e.target.value; site.textContent = l.url.trim() ? siteName(fixUrl(l.url)) : ""; } });
-        const label = field("Name (optional)", l.label, { placeholder: "Name (optional)", oninput: (e) => { l.label = e.target.value; } });
-        const site = el("span", { class: "hint", text: l.url ? siteName(fixUrl(l.url)) : "" });
-        return el("div", { class: "link-edit" },
-          el("div", { class: "link-fields" }, url, el("div", { class: "link-label-row" }, label, site)),
-          el("button", { type: "button", class: "remove", "aria-label": "Remove link", onclick: () => { draft.links.splice(i, 1); drawLinks(); } }, icon("close", 18)));
-      }),
-      el("button", { type: "button", class: "chip chip-add-text", text: "+ Add link", onclick: () => { draft.links.push({ url: "", label: "" }); drawLinks(); } })
-    );
+    linkList.replaceChildren(...draft.links.map((l, i) => el("div", { class: "link-item" },
+      el("span", { class: "row-main" }, el("span", { class: "row-title", text: linkName(l) }), el("span", { class: "link-url", text: l.url })),
+      el("button", { type: "button", class: "remove", "aria-label": "Remove link", onclick: () => { draft.links.splice(i, 1); drawLinks(); } }, icon("close", 18)))));
   }
   drawLinks();
-
-  const repeat = toggle("Start again from the top at the end", draft.repeat, (on) => { draft.repeat = on; });
+  const linksBox = el("div", { class: "links-edit" }, linkList,
+    el("div", { class: "link-add" }, linkInput, el("button", { type: "button", class: "btn-outline small", text: "Add link", onclick: addLink })));
 
   const clipsBox = el("div");
   function drawClips() {
@@ -1088,17 +1139,22 @@ async function showEdit(id) {
   }
   drawClips();
 
+  chordBar(body, () => Chords.splitList(chordSet.value));
+
   const backHref = existing ? "#/song/" + encodeURIComponent(id) : "#/";
 
   async function save() {
+    applyKey();
     draft.title = DB.titleCase(title.value.trim());
     if (!draft.title) { alert("Please give the song a title."); title.focus(); return; }
     if (Recorder.isRecording()) { alert("Please stop the recording first."); return; }
+    if (linkInput.value.trim()) addLink(); // a link pasted but not added yet
     draft.artist = DB.titleCase(artist.value.trim());
     draft.key = DB.fixKey(key.value);
     draft.sharedBy = sharedBy.value.trim();
     draft.dateAdded = dateAdded.value || todayIso();
     draft.bpm = bpm.value ? String(Math.round(Number(bpm.value))) : "";
+    draft.chordSet = Chords.splitList(chordSet.value).join(" ");
     draft.notes = notes.value.replace(/\s+$/, "");
     draft.links = draft.links.map((l) => ({ url: fixUrl(l.url), label: (l.label || "").trim() })).filter((l) => l.url);
     draft.body = Chords.toBrackets(body.value).replace(/\s+$/, "");
@@ -1123,30 +1179,78 @@ async function showEdit(id) {
 
   render(
     el("header", { class: "edit-head" },
-      el("a", { href: backHref, class: "cancel", text: "Cancel" }),
+      el("div", { class: "top-left" }, el("a", { href: backHref, class: "cancel", text: "Cancel" }), homeBtn()),
       el("h1", { text: existing ? "Edit song" : "Add song" }),
       el("button", { class: "btn-gold small", text: "Save", onclick: save })
     ),
     el("main", { class: "page edit-body" },
       labelled("Title", title),
       el("div", { class: "two-col" }, labelled("Artist", artist), el("div", { class: "key-col" }, labelled("Key", key))),
-      labelled("Capo", capoBox),
+      keyNote,
+      el("div", { class: "two-col capo-bpm" }, labelled("Capo", capoBox), el("div", { class: "bpm-col" }, labelled("BPM", bpm))),
       labelled("Tags", tagBox),
       el("div", { class: "two-col" }, labelled("Shared / gifted by", sharedBy), el("div", { class: "date-col" }, labelled("Date added", dateAdded))),
       labelled("Links", linksBox),
+      labelled("Chords in this song", chordSet,
+        el("p", { class: "hint", text: "Type the chords once, like Am C G F. While you write the lyrics they show as buttons on top of the keyboard: tap one to put it in." })),
       labelled("Lyrics & chords", body,
-        el("p", { class: "hint", html: "Put chords in [brackets] before the word, like <b>[G]Amazing [G7]grace</b>, or paste chords on the line above the words. Section names go on their own line, like <b>[Chorus]</b>." })),
-      labelled("Notes", notes),
-      el("div", { class: "two-col align-end" },
-        labelled("Repeat", repeat),
-        el("div", { class: "key-col" }, labelled("BPM", bpm))),
+        el("p", { class: "hint", html: "Put chords in [brackets] before the word, like <b>[G]Amazing [G7]grace</b>, or paste chords on the line above the words. Section names go on their own line, like <b>[Chorus]</b>. Changing the Key moves all the chords." })),
       labelled("Voice notes", clipsBox),
+      labelled("Notes", notes),
       el("button", { class: "btn-gold wide", text: "Save", onclick: save }),
       existing ? el("button", { class: "btn-danger wide", text: "Delete song", onclick: del }) : null
     )
   );
   if (!existing) title.focus();
   if (state.focusTitle) { state.focusTitle = false; title.focus(); title.select(); }
+}
+
+// The row of chord buttons on top of the keyboard while typing lyrics.
+// "[ ]" puts in brackets with the cursor inside; a chord button puts in [Am].
+function chordBar(textarea, getChords) {
+  const bar = el("div", { class: "chord-bar", hidden: true, role: "toolbar", "aria-label": "Chords" });
+  document.body.append(bar);
+  onLeave(() => bar.remove());
+
+  function insert(text, cursorBack) {
+    textarea.focus();
+    if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+      textarea.setRangeText(text, textarea.selectionStart, textarea.selectionEnd, "end");
+    }
+    if (cursorBack) { const p = textarea.selectionStart - cursorBack; textarea.setSelectionRange(p, p); }
+  }
+  // Buttons act on touch/press without taking the cursor away from the lyrics box.
+  const key = (label, cls, fn) => {
+    const b = el("button", { type: "button", class: "chord-key " + cls, text: label });
+    b.addEventListener("pointerdown", (e) => e.preventDefault());
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", (e) => { e.preventDefault(); fn(); });
+    return b;
+  };
+  function draw() {
+    const chords = getChords();
+    bar.replaceChildren(
+      key("[ ]", "brackets", () => insert("[]", 1)),
+      ...chords.map((c) => key(c, "", () => insert("[" + c + "]", 0))),
+      chords.length ? null : el("span", { class: "hint", text: "Add chords in “Chords in this song”" }));
+  }
+  // Keep the bar just above the keyboard (the visible part of the screen).
+  function place() {
+    if (bar.hidden) return;
+    const vv = window.visualViewport;
+    const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    bar.style.top = (bottom - bar.offsetHeight) + "px";
+  }
+  textarea.addEventListener("focus", () => { draw(); bar.hidden = false; place(); });
+  textarea.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== textarea) bar.hidden = true; }, 200));
+  const vv = window.visualViewport;
+  if (vv) {
+    vv.addEventListener("resize", place);
+    vv.addEventListener("scroll", place);
+    onLeave(() => { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); });
+  }
+  window.addEventListener("resize", place);
+  onLeave(() => window.removeEventListener("resize", place));
 }
 
 // ---------- 3. Set lists ----------
@@ -1178,7 +1282,7 @@ async function showSets() {
   render(
     el("header", { class: "page sets-head" },
       el("h1", { class: "page-title", text: "Set lists" }),
-      el("a", { href: "#/newset", class: "btn-gold small", text: "+ New set" })
+      el("div", { class: "head-btns" }, homeBtn(), el("a", { href: "#/newset", class: "btn-gold small", text: "+ New set" }))
     ),
     el("main", { class: "page with-tabs cards" },
       el("p", { class: "label gold", text: "Upcoming" }),
@@ -1218,7 +1322,7 @@ async function showSet(id) {
           el("span", { class: "num", text: n }),
           el("a", { class: "item-main", href: "#/perform/" + encodeURIComponent(set.id) + "/" + n },
             el("span", { class: "row-title", text: s.title }),
-            el("span", { class: "row-sub" }, s.key ? el("span", { text: "Key " + s.key }) : null, s.capo ? el("span", { text: "Capo " + s.capo }) : null, tagPills(s.tags))),
+            el("span", { class: "row-sub" }, s.key ? el("span", { text: "Key " + s.key }) : null, s.capo ? el("span", { text: "Capo " + roman(s.capo) }) : null, tagPills(s.tags))),
           remove, handle);
       }
       row.dataset.index = index;
@@ -1303,7 +1407,7 @@ async function showSet(id) {
   render(
     el("header", { class: "page set-head" },
       el("div", { class: "topbar" },
-        el("a", { href: "#/sets", class: "back" }, icon("back"), "Set lists"),
+        el("div", { class: "top-left" }, el("a", { href: "#/sets", class: "back" }, icon("back"), "Set lists"), homeBtn()),
         el("a", { href: "#/set/" + encodeURIComponent(set.id) + "/edit", class: "edit-link", text: "Edit" })),
       el("h1", { class: "page-title", text: set.name || "Untitled set" }),
       el("p", { class: "song-artist", text: [formatDate(set.date), set.venue].filter(Boolean).join(" · ") }),
@@ -1345,7 +1449,7 @@ async function showSetForm(id) {
 
   render(
     el("header", { class: "edit-head" },
-      el("a", { href: existing ? "#/set/" + encodeURIComponent(set.id) : "#/sets", class: "cancel", text: "Cancel" }),
+      el("div", { class: "top-left" }, el("a", { href: existing ? "#/set/" + encodeURIComponent(set.id) : "#/sets", class: "cancel", text: "Cancel" }), homeBtn()),
       el("h1", { text: existing ? "Edit set" : "New set" }),
       el("button", { class: "btn-gold small", text: "Save", onclick: save })
     ),

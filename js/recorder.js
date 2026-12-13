@@ -8,7 +8,7 @@ const Recorder = (() => {
   const CAPTURE_SECONDS = 600;  // quick capture (a whole song)
   const OUT_RATE = 16000;
   let ctx = null;      // the audio engine
-  let stream = null;   // the microphone
+  let stream = null;   // the microphone (kept open while the app is open, so it's asked for only once)
   let node = null;     // collects the sound samples
   let timer = null;
   let parts = [];      // pieces of sound collected so far (already made smaller)
@@ -25,11 +25,12 @@ const Recorder = (() => {
     // The audio engine is created right away, while the tap is still "fresh" (iPhone needs that).
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      await getMic();
     } catch (e) {
       ctx.close(); ctx = null;
       throw e;
     }
+    stream.getTracks().forEach((t) => { t.enabled = true; });
     await ctx.resume();
     const source = ctx.createMediaStreamSource(stream);
     node = ctx.createScriptProcessor(4096, 1, 1);
@@ -62,9 +63,9 @@ const Recorder = (() => {
     finish = () => {
       clearInterval(timer);
       node.disconnect(); source.disconnect();
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((t) => { t.enabled = false; }); // pause the mic but keep it, so it isn't asked for again
       ctx.close();
-      ctx = null; node = null; stream = null; finish = null;
+      ctx = null; node = null; finish = null;
       const blob = toWav(parts);
       parts = [];
       onDone(blob, Math.max(1, Math.min(maxSeconds, Math.round(count / OUT_RATE))));
@@ -80,6 +81,23 @@ const Recorder = (() => {
   function stop() {
     if (finish) finish();
   }
+
+  // Uses the microphone we already have, or asks for it the first time.
+  async function getMic() {
+    if (stream && stream.getAudioTracks().some((t) => t.readyState === "live")) return stream;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    return stream;
+  }
+
+  // Let the microphone go when the app is closed or put away
+  // (the phone may take it back anyway). It is asked for again next time.
+  function release() {
+    if (finish) return; // still recording
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+  }
+  window.addEventListener("pagehide", release);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") release(); })
 
   function isRecording() {
     return !!finish;

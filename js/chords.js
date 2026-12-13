@@ -138,5 +138,48 @@ const Chords = (() => {
     return parse(body).map((b) => (b.type === "line" ? b.segs.map((s) => s.text).join("") : "")).join("\n");
   }
 
-  return { isChord, transpose, transposeKey, useFlats, toBrackets, parse, plainText };
+  // ----- Added in version 1.3 -----
+
+  // "am" → "Am", "BB" → "Bb", "c/e" → "C/E": first letter capital, the rest small,
+  // and a bass note after "/" capital too.
+  function chordCase(text) {
+    const lower = (text || "").toLowerCase();
+    return lower.replace(/^(\s*)(\p{L})/u, (m, sp, l) => sp + l.toUpperCase())
+      .replace(/\/(\p{L})/gu, (m, l) => "/" + l.toUpperCase());
+  }
+
+  // How many half steps from one key to another, e.g. G → A = 2, Am → Cm = 3.
+  // Returns null when they can't be compared (empty, or major vs minor).
+  function keySteps(from, to) {
+    const a = (from || "").trim().match(/^([A-H][#b♯♭]?)(.*)$/);
+    const b = (to || "").trim().match(/^([A-H][#b♯♭]?)(.*)$/);
+    if (!a || !b) return null;
+    const minor = (rest) => /^m(?!aj)/.test(rest);
+    if (minor(a[2]) !== minor(b[2])) return null;
+    const i = noteIndex(a[1]), j = noteIndex(b[1]);
+    if (i === -1 || j === -1) return null;
+    let s = (j - i + 12) % 12;
+    if (s > 6) s -= 12;
+    return s;
+  }
+
+  // Moves every [chord] in the lyrics by some half steps. Section names like [Chorus] stay.
+  function transposeBody(body, steps, flats) {
+    if (!steps) return body;
+    return toBrackets(body || "").replace(/\[([^\]]*)\]/g, (m, inside) => {
+      const c = inside.trim();
+      return isChord(c) ? "[" + transpose(c, steps, flats === null ? c.includes("b") : flats) + "]" : m;
+    });
+  }
+
+  // "Am, C G  F" → ["Am", "C", "G", "F"] (tidied up, no repeats)
+  function splitList(text) {
+    const out = [];
+    (text || "").split(/[\s,;|]+/).map((c) => chordCase(c.replace(/[\[\]]/g, ""))).forEach((c) => {
+      if (c && !out.includes(c)) out.push(c);
+    });
+    return out;
+  }
+
+  return { isChord, transpose, transposeKey, useFlats, toBrackets, parse, plainText, chordCase, keySteps, transposeBody, splitList };
 })();

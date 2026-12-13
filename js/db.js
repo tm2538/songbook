@@ -21,10 +21,10 @@ const DB = (() => {
     return (text || "").replace(/(^|[\s(/"“«¿¡\[])(\p{Ll})/gu, (m, before, letter) => before + letter.toUpperCase());
   }
 
-  // "f#m" → "F#m", "bb" → "Bb"
+  // "f#m" → "F#m", "BB" → "Bb", "AM" → "Am": first letter capital, the rest small.
   function fixKey(key) {
     key = (key || "").trim();
-    return key ? key.charAt(0).toUpperCase() + key.slice(1) : "";
+    return key ? key.charAt(0).toUpperCase() + key.slice(1).toLowerCase() : "";
   }
 
   // Brings a song saved by an older version up to date. Safe to run many times.
@@ -43,6 +43,7 @@ const DB = (() => {
     if (song.sharedBy === undefined) song.sharedBy = "";
     if (song.bpm === undefined) song.bpm = "";
     if (song.repeat === undefined) song.repeat = false;
+    if (song.chordSet === undefined) song.chordSet = ""; // "Chords in this song" (1.3)
     if (!song.updatedAt) song.updatedAt = Date.now();
     song.tags = song.tags || [];
     song.clips = song.clips || [];
