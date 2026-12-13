@@ -1,7 +1,7 @@
 // sw.js — keeps a copy of the app on the phone so it works offline.
 // When you change any file, change the version number below so phones get the update.
 // ("reload" makes sure it downloads fresh files, not old ones the browser kept.)
-const CACHE = "songbook-v1.2";
+const CACHE = "songbook-v1.3";
 const FILES = [
   "./",
   "index.html",
@@ -15,7 +15,11 @@ const FILES = [
   "js/app.js",
   "icons/icon-180.png",
   "icons/icon-192.png",
-  "icons/icon-512.png"
+  "icons/icon-512.png",
+  "inter-latin.woff2",
+  "inter-latin-ext.woff2",
+  "inter-cyrillic.woff2",
+  "inter-cyrillic-ext.woff2"
 ];
 
 self.addEventListener("install", (event) => {
