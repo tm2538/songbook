@@ -123,7 +123,7 @@ const Chords = (() => {
       const parts = line.split(/\[([^\]]*)\]/); // text, chord, text, chord, ...
       if (parts[0] !== "") segs.push({ chord: "", text: parts[0] });
       for (let i = 1; i < parts.length; i += 2) {
-        segs.push({ chord: parts[i].trim(), text: parts[i + 1] || "" });
+        segs.push({ chord: fixChord(parts[i].trim()), text: parts[i + 1] || "" });
       }
       blocks.push({ type: "line", segs, hasChords: parts.length > 1 });
     });
@@ -146,6 +146,16 @@ const Chords = (() => {
     const lower = (text || "").toLowerCase();
     return lower.replace(/^(\s*)(\p{L})/u, (m, sp, l) => sp + l.toUpperCase())
       .replace(/\/(\p{L})/gu, (m, l) => "/" + l.toUpperCase());
+  }
+
+  // "am" → "Am", but only when that makes it a chord. Real chords such as CM7 and
+  // section names such as [chorus] stay as typed.
+  function fixChord(text) {
+    const fixed = chordCase(text);
+    return !isChord(text) && isChord(fixed) ? fixed : text;
+  }
+  function fixBrackets(body) {
+    return (body || "").replace(/\[([^\]\n]*)\]/g, (m, inside) => "[" + fixChord(inside) + "]");
   }
 
   // How many half steps from one key to another, e.g. G → A = 2, Am → Cm = 3.
@@ -181,5 +191,5 @@ const Chords = (() => {
     return out;
   }
 
-  return { isChord, transpose, transposeKey, useFlats, toBrackets, parse, plainText, chordCase, keySteps, transposeBody, splitList };
+  return { isChord, transpose, transposeKey, useFlats, toBrackets, parse, plainText, chordCase, fixBrackets, keySteps, transposeBody, splitList };
 })();

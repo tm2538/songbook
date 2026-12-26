@@ -6,6 +6,7 @@ const DB = (() => {
   const VERSION = 2; // 1 = app 1.0, 2 = app 1.2
   const DEFAULT_TAGS = ["English", "Español", "Русский", "Mantras"];
   let dbPromise = null;
+  let storage = window.indexedDB;
 
   // Called after any change the user makes (the app uses it to start a sync).
   let changed = () => {};
@@ -53,7 +54,7 @@ const DB = (() => {
   function open() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(NAME, VERSION);
+      const req = storage.open(NAME, VERSION);
       req.onupgradeneeded = (e) => {
         const db = req.result;
         if (!db.objectStoreNames.contains("songs")) db.createObjectStore("songs", { keyPath: "id" });
@@ -79,14 +80,49 @@ const DB = (() => {
           };
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        // The iPhone sometimes closes the storage while the app is open. Open it again next time.
+        req.result.onclose = () => { dbPromise = null; };
+        resolve(req.result);
+      };
+      req.onerror = () => { dbPromise = null; reject(req.error); };
     });
     return dbPromise;
   }
 
+  // Did it fail because the storage was closed under us (and not, say, because it's full)?
+  function wasClosed(e) {
+    return !e || ["InvalidStateError", "UnknownError", "AbortError"].includes(e.name) || /connection|closing/i.test(e.message || "");
+  }
+
+  // After the iPhone restarts its storage in the background, this page can't use it any more
+  // ("Connection to Indexed Database server lost"), but a new page can. So the app opens a tiny
+  // hidden page inside itself and reaches the same songs through that. Nothing to reload.
+  let helper = null;
+  function useFreshStorage() {
+    if (helper) helper.remove();
+    helper = document.createElement("iframe");
+    helper.hidden = true;
+    document.body.append(helper);
+    storage = helper.contentWindow.indexedDB;
+  }
+
+  // A sound that came through the hidden page is still a Blob, but "instanceof" doesn't see it.
+  const isBlob = (x) => !!x && typeof x.size === "number" && typeof x.slice === "function";
+
   // Runs fn(store) inside a transaction and resolves with the request result.
+  // When the storage was closed, opens it again and retries.
   async function run(storeName, mode, fn) {
+    for (let attempt = 1; ; attempt++) {
+      try { return await runOnce(storeName, mode, fn); } catch (e) {
+        if (attempt === 4 || !wasClosed(e)) throw e || new Error("The storage on this device was closed.");
+        dbPromise = null;
+        if (attempt > 1) useFreshStorage();
+        await new Promise((done) => setTimeout(done, attempt * 60));
+      }
+    }
+  }
+  async function runOnce(storeName, mode, fn) {
     const db = await open();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, mode);
@@ -106,7 +142,40 @@ const DB = (() => {
     return store === "songs" ? upgradeSong(item) : item;
   }
   // Plain write, no time stamp (used by sync and restore).
-  const put = (store, item) => run(store, "readwrite", (s) => s.put(item));
+  // lostOk: a sound that can't be read is left empty, so that sync downloads it again.
+  async function put(store, item, lostOk) {
+    if (store === "songs" && item.clips && item.clips.length) await refreshSound(item, lostOk);
+    await run(store, "readwrite", (s) => s.put(item));
+    if (store === "songs") (item.clips || []).forEach((c) => sounds.delete(c.id));
+  }
+
+  // Before a song is saved, every clip gets a fresh, complete copy of its sound.
+  // A clip's sound never changes, so the saved one is right. The one on the page may have been
+  // dropped by the iPhone, and saving it again would lose the recording for good.
+  async function refreshSound(song, lostOk) {
+    const old = await run("songs", "readonly", (s) => s.get(song.id));
+    const saved = new Map(((old && old.clips) || []).map((c) => [c.id, c.audio]));
+    for (const c of song.clips) {
+      const type = (c.audio && c.audio.type) || (saved.get(c.id) && saved.get(c.id).type) || "audio/wav";
+      const bytes = (await readSound(saved.get(c.id))) || sounds.get(c.id) || (await readSound(c.audio));
+      if (bytes) c.audio = new Blob([bytes], { type });
+      else if (lostOk) c.audio = null;
+      else if (c.audio || saved.get(c.id)) {
+        throw Object.assign(new Error("The voice clip “{name}” can't be read. Close the app, open it again and try once more. If it doesn't help, delete that clip."), { clip: c.name });
+      }
+    }
+  }
+  async function readSound(blob) {
+    if (!isBlob(blob) || !blob.size) return null;
+    try { return await blob.arrayBuffer(); } catch (e) { return null; }
+  }
+
+  // Sound of new clips on the Edit screen, held in memory until Save.
+  const sounds = new Map();
+  async function keepSound(clip) {
+    try { sounds.set(clip.id, await clip.audio.arrayBuffer()); } catch (e) { /* the clip itself is still there */ }
+  }
+
   const removeRaw = (store, id) => run(store, "readwrite", (s) => s.delete(id));
   const clear = (store) => run(store, "readwrite", (s) => s.clear());
   const getMeta = (key) => run("meta", "readonly", (s) => s.get(key));
@@ -164,7 +233,7 @@ const DB = (() => {
     let clipBytes = 0, clipCount = 0, textBytes = 0;
     for (const s of songs) {
       for (const c of s.clips) {
-        if (c.audio instanceof Blob) { clipBytes += c.audio.size; clipCount++; }
+        if (isBlob(c.audio)) { clipBytes += c.audio.size; clipCount++; }
       }
       textBytes += JSON.stringify(Object.assign({}, s, { clips: s.clips.map((c) => c.name) })).length;
     }
@@ -197,7 +266,7 @@ const DB = (() => {
     for (const song of songs) {
       song.clips = await Promise.all(song.clips.map(async (c) => {
         const copy = Object.assign({}, c);
-        if (c.audio instanceof Blob) copy.audio = await blobToDataUrl(c.audio);
+        if (isBlob(c.audio)) copy.audio = await blobToDataUrl(c.audio);
         return copy;
       }));
     }
@@ -263,7 +332,7 @@ const DB = (() => {
   }
 
   return {
-    all, get, put, save, remove, removeRaw, getTags, saveTags, getMeta, setMeta, getDeleted,
+    all, get, put, save, keepSound, isBlob, remove, removeRaw, getTags, saveTags, getMeta, setMeta, getDeleted,
     newId, todayIso, titleCase, fixKey, upgradeSong, usage, exportAll, importAll, mergeImport, onChange
   };
 })();

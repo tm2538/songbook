@@ -1,7 +1,7 @@
-// sync.js — keeps songs, set lists, tags and voice notes the same on every device.
+// sync.js — keeps songs, set lists, tags and voice clips the same on every device.
 // The shared copy lives in a private GitHub repository (for example "songbook-data"):
 //   songbook.json        all songs, set lists and tags (text only)
-//   clips/<id>.<ext>     one file per voice note or recording
+//   clips/<id>.<ext>     one file per voice clip or recording
 // Each device keeps its own full copy, so the app still works offline.
 // For each song or set, the newest change wins. Deleted things stay deleted.
 
@@ -70,7 +70,7 @@ const Sync = (() => {
     if (code === 403) return "The access key can't change this repository. Check it has Contents: Read and write.";
     if (code === 404) return "Repository not found. Check the user name and repository name, and that the key includes this repository.";
     if (code === 409 || code === 422) return "Changed on another device at the same moment.";
-    return "GitHub answered with error " + code + ".";
+    return "GitHub answered with an error.";
   }
 
   function blobToBase64(blob) {
@@ -135,7 +135,7 @@ const Sync = (() => {
     Object.entries(await DB.getDeleted()).forEach(([id, t]) => { deleted[id] = Math.max(t, deleted[id] || 0); });
 
     let changedHere = false;
-    const haveAudio = new Map(); // voice notes already on this device
+    const haveAudio = new Map(); // voice clips already on this device
     localSongs.forEach((s) => s.clips.forEach((c) => { if (c.audio) haveAudio.set(c.id, c.audio); }));
 
     async function mergeList(store, localList, remoteList, withClips) {
@@ -153,7 +153,7 @@ const Sync = (() => {
           // The other device has the newer version: save it here, keeping sound we already have.
           const copy = withClips ? DB.upgradeSong(JSON.parse(JSON.stringify(r))) : JSON.parse(JSON.stringify(r));
           if (withClips) copy.clips.forEach((c) => { c.audio = haveAudio.get(c.id) || null; });
-          await DB.put(store, copy);
+          await DB.put(store, copy, true);
           changedHere = true;
           result.push(copy);
         } else {
@@ -182,13 +182,13 @@ const Sync = (() => {
     await DB.setMeta("tagsUpdatedAt", tagsAt);
     await DB.setMeta("deleted", deleted);
 
-    // 3. Upload new voice notes (each one only once).
+    // 3. Upload new voice clips (each one only once).
     for (const song of songs) {
       for (const clip of song.clips) {
-        if (!(clip.audio instanceof Blob)) continue;
+        if (!DB.isBlob(clip.audio)) continue;
         const path = "clips/" + clip.id + "." + clipExt(clip);
         if (files.has(path)) continue;
-        await putFile(path, await blobToBase64(clip.audio), null, "Add voice note");
+        await putFile(path, await blobToBase64(clip.audio), null, "Add voice clip");
         files.set(path, "new");
       }
     }
@@ -213,7 +213,7 @@ const Sync = (() => {
       await putFile(DATA_FILE, await blobToBase64(new Blob([text])), files.get(DATA_FILE), "Update songs");
     }
 
-    // 5. Download voice notes this device doesn't have yet.
+    // 5. Download voice clips this device doesn't have yet.
     for (const song of songs) {
       let got = false;
       for (const clip of song.clips) {
@@ -228,11 +228,11 @@ const Sync = (() => {
       if (got) { await DB.put("songs", song); changedHere = true; }
     }
 
-    // 6. Remove files of deleted voice notes.
+    // 6. Remove files of deleted voice clips.
     for (const [path, sha] of files) {
       const m = path.match(/^clips\/([^.]+)\./);
       if (m && deleted[m[1]] && sha !== "new") {
-        try { await api("/contents/" + path, { method: "DELETE", body: { message: "Delete voice note", sha } }); } catch (e) { /* try next time */ }
+        try { await api("/contents/" + path, { method: "DELETE", body: { message: "Delete voice clip", sha } }); } catch (e) { /* try next time */ }
       }
     }
 
@@ -257,7 +257,7 @@ const Sync = (() => {
       localStorage.setItem("syncLast", Date.now());
       localStorage.removeItem("syncError");
     } catch (e) {
-      localStorage.setItem("syncError", e.status ? e.message : "Couldn't reach GitHub. " + (navigator.onLine ? "" : "No internet."));
+      localStorage.setItem("syncError", e.status ? e.message : (navigator.onLine ? "Couldn't reach GitHub." : "Couldn't reach GitHub. No internet."));
     }
     running = false;
     listener(changedHere);
@@ -285,5 +285,5 @@ const Sync = (() => {
     return true;
   }
 
-  return { settings, configure, disconnect, isOn, status, onStatus, run, soon, test };
+  return { clipExt, settings, configure, disconnect, isOn, status, onStatus, run, soon, test };
 })();
